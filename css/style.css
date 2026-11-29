@@ -34,11 +34,11 @@ canvas { display: block; width: 100%; height: 100%; }
 #blockname { position: absolute; left: 0; right: 0; bottom: calc(var(--slot) + 22px); text-align: center; font-weight: 700; text-shadow: 0 1px 3px #000, 0 0 8px #000; pointer-events: none; opacity: 0; transition: opacity .25s; }
 #blockname.on { opacity: 1; }
 
-#hotbar { --slot: min(44px, calc((100vw - 16px) / 9 - 4px)); position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: flex; gap: 3px; padding: 3px; background: var(--btn); border: 2px solid var(--line); border-radius: 4px; direction: ltr; }
+#hotbar { --slot: var(--slotw, min(44px, calc((100vw - 16px) / 9 - 4px))); position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: flex; gap: 3px; padding: 3px; background: var(--btn); border: 2px solid var(--line); border-radius: 4px; direction: ltr; }
 .slot { width: var(--slot); height: var(--slot); box-sizing: border-box; border: 2px solid transparent; border-radius: 2px; display: grid; place-items: center; background: rgba(0,0,0,.25); cursor: pointer; touch-action: none; }
 .slot.sel { border-color: #fff; background: rgba(255,255,255,.18); }
 .ico { width: 78%; height: 78%; image-rendering: pixelated; background-size: 400% 400%; }
-body { --slot: min(44px, calc((100vw - 16px) / 9 - 4px)); }
+body { --slot: var(--slotw, min(44px, calc((100vw - 16px) / 9 - 4px))); }
 
 .gbtn { position: absolute; display: grid; place-items: center; border: 2px solid rgba(255,255,255,.4); border-radius: 12px; background: var(--btn); color: #fff; font: 700 15px/1 var(--font-ui); touch-action: none; padding: 0; }
 .gbtn[hidden] { display: none; }
@@ -60,10 +60,10 @@ body { --slot: min(44px, calc((100vw - 16px) / 9 - 4px)); }
 #bag { z-index: 5; }
 #bag h1 { font-size: 1.6rem; }
 #bag .card { max-height: 100%; overflow-y: auto; }
-#bagGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; margin: 12px 0; }
+#bagGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; margin: 10px 0; }
 .bagitem { display: grid; justify-items: center; gap: 4px; padding: 8px 4px; border: 2px solid var(--line); border-radius: 6px; background: rgba(255,255,255,.06); color: var(--fg); font: 500 .8rem/1.3 var(--font-ui); cursor: pointer; }
 .bagitem:active { background: rgba(155,224,75,.3); }
-.bagitem .ico { width: 40px; height: 40px; }
+.bagitem .ico { width: 34px; height: 34px; }
 .credit { font-size: .74rem; line-height: 1.7; margin: 14px 0 0; color: var(--mute); }
 .credit a { color: var(--accent); }
 .card { margin: auto; width: min(440px, 100%); box-sizing: border-box; background: var(--panel); border: 2px solid var(--line); border-bottom-width: 6px; border-radius: 6px; padding: 20px 20px 22px; text-align: center; }
@@ -101,3 +101,34 @@ body { --slot: min(44px, calc((100vw - 16px) / 9 - 4px)); }
 .citem div { margin-top: 4px; }
 #btnDrive { right: calc(94px + env(safe-area-inset-right, 0px)); bottom: 168px; width: 66px; height: 46px; background: rgba(155, 224, 75, .45); }
 .desk #btnDrive { right: 16px; bottom: 130px; }
+.driving #hotbar, .driving #btnBag, .driving #btnMenu, .driving #btnJump, .driving #btnFly, .driving #btnDown, .driving #blockname, .driving #cross, .driving #joyBase { display: none !important; }
+.driving #btnDrive { top: 12px; bottom: auto; right: calc(12px + env(safe-area-inset-right, 0px)); }
+#btnLeft, #btnRight, #btnBrake, #btnGas { bottom: 36px; border-radius: 50%; font-size: 17px; }
+#btnLeft { left: calc(16px + env(safe-area-inset-left, 0px)); width: 84px; height: 84px; font-size: 34px; }
+#btnRight { left: calc(114px + env(safe-area-inset-left, 0px)); width: 84px; height: 84px; font-size: 34px; }
+#btnGas { right: calc(16px + env(safe-area-inset-right, 0px)); width: 96px; height: 96px; background: rgba(60, 160, 60, .6); }
+#btnBrake { right: calc(124px + env(safe-area-inset-right, 0px)); width: 84px; height: 84px; background: rgba(190, 50, 50, .6); }
+.slot.more { color: #fff; font: 700 15px/1 var(--font-ui); letter-spacing: -1px; padding-bottom: 3px; }
+#bag .card { background: #bfe3ff; border-color: #7fb6e4; color: #1d3f5c; }
+#bag h1 { color: #1d6fb8; text-shadow: none; }
+#bag .card p { color: #3d607c; }
+.bagitem { padding: 4px; border: 2px solid #8dc1ec; border-radius: 4px; background: rgba(255, 255, 255, .6); }
+.bagitem:active { background: #fff; border-color: #1d6fb8; }
+#bag.rot { inset: auto; top: 0; left: 0; transform-origin: top left; transform: rotate(90deg) translateY(-100%); }
+#bagGrid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+#app.rot { position: fixed; top: 0; left: 0; transform-origin: top left; transform: rotate(90deg) translateY(-100%); }
+.bagcard { width: min(620px, 100%); padding: 14px 14px 16px; }
+.bagcard h1 { font-size: 2rem; margin-bottom: 8px; }
+#bagBody { display: flex; gap: 10px; align-items: flex-start; }
+#bagCats { display: flex; flex-direction: column; gap: 6px; width: 88px; flex: none; }
+#bagGrid { flex: 1; min-width: 0; }
+.cat { padding: 11px 6px; border: 2px solid #8dc1ec; border-radius: 6px; background: rgba(255, 255, 255, .6); color: #1d3f5c; font: 700 .95rem/1 var(--font-ui); }
+.cat.on { background: #1d6fb8; border-color: #1d6fb8; color: #fff; }
+.bagitem[hidden] { display: none; }
+.bagcard .small { color: #1d3f5c; border-color: #7fb6e4; }
+#btnUnstick { top: 68px; bottom: auto; right: calc(12px + env(safe-area-inset-right, 0px)); width: 66px; height: 46px; font-size: 13px; line-height: 1.1; background: rgba(60, 120, 190, .55); }
+.desk #btnUnstick { right: 16px; top: 68px; }
+.cat { padding: 8px 4px; font-size: .85rem; }
+#bagCats { gap: 5px; }
+.cat { padding: 6px 3px; font-size: .78rem; }
+#bagCats { width: 96px; gap: 4px; }
