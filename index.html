@@ -18,9 +18,13 @@
   <button class="gbtn touchui" id="btnJump" aria-label="Jump">▲</button>
   <button class="gbtn touchui" id="btnFly" aria-label="Fly">Fly</button>
   <button class="gbtn" id="btnDrive" aria-label="Drive" hidden>Drive</button>
+  <button class="gbtn" id="btnUnstick" aria-label="Reset car" hidden>Reset car</button>
+  <button class="gbtn touchui" id="btnLeft" aria-label="Steer left" hidden>◀</button>
+  <button class="gbtn touchui" id="btnRight" aria-label="Steer right" hidden>▶</button>
+  <button class="gbtn touchui" id="btnBrake" aria-label="Brake" hidden>Brake</button>
+  <button class="gbtn touchui" id="btnGas" aria-label="Gas" hidden>Gas</button>
   <button class="gbtn touchui" id="btnDown" aria-label="Down" hidden>Down</button>
   <button class="gbtn" id="btnMenu" aria-label="Menu">☰</button>
-  <button class="gbtn" id="btnBag" aria-label="Bag">Bag</button>
 
   <div id="overlay">
     <div class="card">
@@ -41,10 +45,9 @@
     </div>
   </div>
   <div id="bag" hidden>
-    <div class="card">
+    <div class="card bagcard">
       <h1>Bag</h1>
-      <p>The block you pick goes into the selected slot of the bottom bar.</p>
-      <div id="bagGrid"></div>
+      <div id="bagBody"><div id="bagCats"></div><div id="bagGrid"></div></div>
       <button class="small" id="bagClose">Close</button>
     </div>
   </div>
@@ -53,8 +56,13 @@
 <script src="js/lib/three.min.js"></script>
 <script src="js/data/tiles.js"></script>
 <script src="js/data/pack2.js"></script>
+<script src="js/data/pack3.js"></script>
+<script src="js/data/pack4.js"></script>
 <script src="js/data/credits.js"></script>
 <script src="js/data/car.js"></script>
+<script src="js/data/doors.js"></script>
+<script src="js/data/objects.js"></script>
+<script src="js/doors.js"></script>
 <script src="js/car.js"></script>
 <script src="js/game.js"></script>
 </body>
