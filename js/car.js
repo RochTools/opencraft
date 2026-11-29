@@ -10,11 +10,15 @@ window.makeCar = function (THREE, lengthBlocks) {
     return new T(bin.buffer.slice(o, o + a.count * n * T.BYTES_PER_ELEMENT));
   };
   const p = J.meshes[0].primitives[0], g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(acc(p.attributes.POSITION), 3));
+  const pos = acc(p.attributes.POSITION), ix0 = acc(p.indices), keep = [];
+  for (let i = 0; i < ix0.length; i += 3) if (pos[ix0[i] * 3 + 1] <= 3 && pos[ix0[i + 1] * 3 + 1] <= 3 && pos[ix0[i + 2] * 3 + 1] <= 3) keep.push(ix0[i], ix0[i + 1], ix0[i + 2]); // drops a stray piece far behind the car
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(acc(p.attributes.TEXCOORD_0), 2));
-  g.setIndex(new THREE.BufferAttribute(acc(p.indices), 1));
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(keep), 1));
   if (J.nodes[0].matrix) g.applyMatrix4(new THREE.Matrix4().fromArray(J.nodes[0].matrix));
-  g.computeBoundingBox(); const bb = g.boundingBox, sz = new THREE.Vector3(); bb.getSize(sz);
+  const bb = new THREE.Box3(), tv = new THREE.Vector3(), sz = new THREE.Vector3(), pa = g.attributes.position;
+  for (const i of keep) bb.expandByPoint(tv.fromBufferAttribute(pa, i));
+  bb.getSize(sz);
   const k = (lengthBlocks || 6) / Math.max(sz.x, sz.z);
   g.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); g.scale(k, k, k);
   const tex = new THREE.Texture(); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.flipY = false;
