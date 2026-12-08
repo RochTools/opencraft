@@ -28,6 +28,33 @@ function shapeIcons() { /* little front-view pictures of the coloured slabs and 
 const SHAPE0 = 1200, SHAPEI = 1100; /* coloured slabs/stairs: world id = SHAPE0 + color*8 + kind*4 + dir; item id = SHAPEI + color*2 + kind */
 const isShape = v => v >= SHAPE0 && v < DOOR0;
 const opaque = b => b !== 0 && b !== LEAVES && b !== GLASS && b < SHAPE0;
+/* ---------- block light: torches, lamps and lava spread light (15 -> 0, one step per block, stopped by solid blocks) ---------- */
+const blight = new Uint8Array(W * H * D), EMIT = new Map(); let LAVA = -1;
+const emitLevel = v => v >= DOOR0 ? (dk((v - DOOR0) >> 4).lvl || 0) : (v === LAVA ? 14 : 0);
+const NB6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+function flood(q) {
+  for (let head = 0; head < q.length; head++) {
+    const k = q[head], lv = blight[k]; if (lv <= 1) continue; const x = k % W, z = ((k / W) | 0) % D, y = (k / (W * D)) | 0;
+    for (const d of NB6) { const nx = x + d[0], ny = y + d[1], nz = z + d[2]; if (nx < 0 || nz < 0 || ny < 0 || nx >= W || nz >= D || ny >= H) continue;
+      const nk = nx + nz * W + ny * W * D; if (blight[nk] >= lv - 1 || opaque(world[nk])) continue; blight[nk] = lv - 1; q.push(nk); }
+  }
+}
+function computeLightAll() {
+  blight.fill(0); EMIT.clear(); const li = Object.keys(NAMEOF).find(k => NAMEOF[k] === 'Lava'); LAVA = li === undefined ? -1 : +li; const q = [];
+  for (let k = 0; k < world.length; k++) { const v = world[k]; if (!v) continue; const e = emitLevel(v); if (e) { EMIT.set(k, e); blight[k] = e; q.push(k); } }
+  flood(q);
+}
+function relight(x, y, z) { /* redo the light in a box around one changed block, then rebuild the chunks it touches */
+  const R = 15, x0 = Math.max(0, x - R), x1 = Math.min(W - 1, x + R), y0 = Math.max(0, y - R), y1 = Math.min(H - 1, y + R), z0 = Math.max(0, z - R), z1 = Math.min(D - 1, z + R), q = [];
+  for (let yy = y0; yy <= y1; yy++) for (let zz = z0; zz <= z1; zz++) { const b = zz * W + yy * W * D; for (let xx = x0; xx <= x1; xx++) blight[b + xx] = 0; }
+  for (const [k, lv] of EMIT) { const ex = k % W, ez = ((k / W) | 0) % D, ey = (k / (W * D)) | 0; if (ex >= x0 && ex <= x1 && ey >= y0 && ey <= y1 && ez >= z0 && ez <= z1) { blight[k] = lv; q.push(k); } }
+  const shell = (xx, yy, zz) => { if (xx < 0 || yy < 0 || zz < 0 || xx >= W || yy >= H || zz >= D) return; const k = xx + zz * W + yy * W * D; if (blight[k] > 1) q.push(k); };
+  for (let yy = y0; yy <= y1; yy++) for (let zz = z0; zz <= z1; zz++) { shell(x0 - 1, yy, zz); shell(x1 + 1, yy, zz); }
+  for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) { shell(xx, yy, z0 - 1); shell(xx, yy, z1 + 1); }
+  for (let zz = z0; zz <= z1; zz++) for (let xx = x0; xx <= x1; xx++) { shell(xx, y0 - 1, zz); shell(xx, y1 + 1, zz); }
+  flood(q);
+  for (let cz = Math.floor(z0 / CS); cz <= Math.floor(z1 / CS); cz++) for (let cx = Math.floor(x0 / CS); cx <= Math.floor(x1 / CS); cx++) if (cx >= 0 && cx < NCX && cz >= 0 && cz < NCZ) dirty.add(cz * NCX + cx);
+}
 function shapeBoxes(v) {
   const k = (v - SHAPE0) & 7, dir = k & 3; if (!(k >> 2)) return [[0, 0, 0, 1, .5, 1]];
   return [[0, 0, 0, 1, .5, 1], [[0, .5, .5, 1, 1, 1], [.5, .5, 0, 1, 1, 1], [0, .5, 0, 1, 1, .5], [0, .5, 0, .5, 1, 1]][dir]]; /* dir 0:+z 1:+x 2:-z 3:-x is the tall side */
@@ -175,7 +202,14 @@ let q = 0;
 function resize() { const w = app.clientWidth || innerWidth, h = app.clientHeight || innerHeight; renderer.setPixelRatio(QL[q]); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250)); try { new ResizeObserver(resize).observe(app); } catch (e) {} resize();
 
+const ambU = { value: new THREE.Vector3(1, 1, 1) }; /* time-of-day tint: 1,1,1 in daylight, dark blue at night */
 const mat = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5 });
+mat.onBeforeCompile = sh => { /* every vertex also carries 'bl' = light from torches/lamps (0..1, 2 = glows by itself) */
+  sh.uniforms.uAmb = ambU;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float bl;\nvarying float vBL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBL = bl;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uAmb;\nvarying float vBL;').replace('#include <color_fragment>', '#include <color_fragment>\n{ vec3 lf = vBL > 1.5 ? vec3(1.0) : (uAmb + vec3(1.0, 0.8, 0.52) * pow(clamp(vBL, 0.0, 1.0), 1.5) * (vec3(1.0) - uAmb)); diffuseColor.rgb *= lf; }');
+};
+mat.customProgramCacheKey = () => 'oc-voxel-light';
 const water = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshBasicMaterial({ color: 0x3a78c9, transparent: true, opacity: 0.62, depthWrite: false }));
 water.rotation.x = -Math.PI / 2; water.position.set(W / 2, SEA + 0.9, D / 2); scene.add(water);
 const clouds = [], cmat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
@@ -203,7 +237,7 @@ FACES.forEach(f => {
 });
 const AOL = [.55, .72, .86, 1], chunks = [], dirty = new Set();
 function buildGeometry(cx, cz) {
-  const pos = [], col = [], uv = [], idx = [], x0 = cx * CS, z0 = cz * CS; let vc = 0;
+  const pos = [], col = [], uv = [], idx = [], bl = [], x0 = cx * CS, z0 = cz * CS; let vc = 0; const LV = (a, b, c) => inB(a, b, c) ? blight[I(a, b, c)] : 0;
   for (let y = 0; y < H; y++) for (let z = z0; z < z0 + CS; z++) for (let x = x0; x < x0 + CS; x++) {
     const b = world[I(x, y, z)]; if (!b || b >= DOOR0) continue;
     if (b >= SHAPE0) { /* coloured slab / stair: a few boxes, one flat colour */
@@ -212,7 +246,7 @@ function buildGeometry(cx, cz) {
         const f = FACES[fi], ax = f.n[0] ? 0 : f.n[1] ? 1 : 2, sg = f.n[ax], pl = sg > 0 ? bx[3 + ax] : bx[ax];
         if (bi === 1 && fi === 3) continue; /* hidden underside of the upper step */
         if ((sg > 0 ? pl >= 1 : pl <= 0) && opaque(get(x + f.n[0], y + f.n[1], z + f.n[2]))) continue;
-        for (let c = 0; c < 4; c++) { pos.push(x + (f.c[c][0] ? bx[3] : bx[0]), y + (f.c[c][1] ? bx[4] : bx[1]), z + (f.c[c][2] ? bx[5] : bx[2])); col.push(f.sh, f.sh, f.sh); uv.push(tu, tv); }
+        for (let c = 0; c < 4; c++) { pos.push(x + (f.c[c][0] ? bx[3] : bx[0]), y + (f.c[c][1] ? bx[4] : bx[1]), z + (f.c[c][2] ? bx[5] : bx[2])); col.push(f.sh, f.sh, f.sh); uv.push(tu, tv); bl.push(Math.max(LV(x, y, z), LV(x + f.n[0], y + f.n[1], z + f.n[2])) / 15); }
         idx.push(vc, vc + 1, vc + 2, vc, vc + 2, vc + 3); vc += 4;
       } });
       continue;
@@ -221,15 +255,18 @@ function buildGeometry(cx, cz) {
       const f = FACES[fi], nb = get(x + f.n[0], y + f.n[1], z + f.n[2]);
       if (opaque(nb) || (nb === b && (b === GLASS || b === LEAVES))) continue;
       const t = BT[b][fi], u0 = (t % 16) / 16 + .0005, v0 = 1 - (Math.floor(t / 16) + 1) / ROWS + .0005, s = 1 / 16 - .001, sv = 1 / ROWS - .001;
-      const ao = [];
+      const ao = [], lt = [];
       for (let c = 0; c < 4; c++) {
         const [a, bb, cc] = f.ao[c], s1 = opaque(get(x + a[0], y + a[1], z + a[2])) ? 1 : 0, s2 = opaque(get(x + bb[0], y + bb[1], z + bb[2])) ? 1 : 0, cr = opaque(get(x + cc[0], y + cc[1], z + cc[2])) ? 1 : 0;
         ao.push(s1 && s2 ? 0 : 3 - (s1 + s2 + cr));
+        let ls = LV(x + f.n[0], y + f.n[1], z + f.n[2]), ln = 1; /* smooth light: average of the open cells around this corner */
+        if (!s1) { ls += LV(x + a[0], y + a[1], z + a[2]); ln++; } if (!s2) { ls += LV(x + bb[0], y + bb[1], z + bb[2]); ln++; } if (!cr) { ls += LV(x + cc[0], y + cc[1], z + cc[2]); ln++; }
+        lt.push(ls / ln / 15);
       }
       const uvs = [[0,0],[1,0],[1,1],[0,1]];
       for (let c = 0; c < 4; c++) {
         pos.push(x + f.c[c][0], y + f.c[c][1], z + f.c[c][2]);
-        const sh = FB[b] ? 1 : f.sh * AOL[ao[c]]; col.push(sh, sh, sh);
+        const sh = FB[b] ? 1 : f.sh * AOL[ao[c]]; col.push(sh, sh, sh); bl.push(FB[b] ? 2 : lt[c]);
         uv.push(u0 + uvs[c][0] * s, v0 + uvs[c][1] * sv);
       }
       if (ao[0] + ao[2] < ao[1] + ao[3]) idx.push(vc + 1, vc + 2, vc + 3, vc + 1, vc + 3, vc); else idx.push(vc, vc + 1, vc + 2, vc, vc + 2, vc + 3);
@@ -240,6 +277,7 @@ function buildGeometry(cx, cz) {
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
   g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+  g.setAttribute('bl', new THREE.BufferAttribute(new Float32Array(bl), 1));
   g.setIndex(new THREE.BufferAttribute(vc > 65000 ? new Uint32Array(idx) : new Uint16Array(idx), 1));
   g.computeBoundingSphere(); return g;
 }
@@ -251,6 +289,8 @@ function rebuild(cx, cz) {
 function rebuildAll() { for (let cz = 0; cz < NCZ; cz++) for (let cx = 0; cx < NCX; cx++) rebuild(cx, cz); dirty.clear(); }
 function setBlock(x, y, z, b) {
   const old = world[I(x, y, z)]; world[I(x, y, z)] = b; edits.set(I(x, y, z), b); saveSoon();
+  { const oe = emitLevel(old), ne = emitLevel(b), k = I(x, y, z); if (oe) EMIT.delete(k); if (ne) EMIT.set(k, ne);
+    if ((EMIT.size || oe) && (oe !== ne || opaque(old) !== opaque(b))) { let near = oe || ne; if (!near) for (const e of EMIT.keys()) { if (Math.abs(e % W - x) <= 15 && Math.abs(((e / W) | 0) % D - z) <= 15 && Math.abs(((e / (W * D)) | 0) - y) <= 15) { near = true; break; } } if (near) relight(x, y, z); } }
   if (old >= DOOR0 || b >= DOOR0) { doorSync(x, y, z); if ((old === 0 || old >= DOOR0) && (b === 0 || b >= DOOR0)) return; }
   for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const cx = Math.floor((x + dx) / CS), cz = Math.floor((z + dz) / CS); if (cx >= 0 && cx < NCX && cz >= 0 && cz < NCZ) dirty.add(cz * NCX + cx); }
 }
@@ -338,13 +378,19 @@ zone.addEventListener('pointermove', e => {
     pointerJoy(pt(e));
   } else if (look && e.pointerId === look.id) {
     const p = pt(e);
-    P.yaw -= (p.x - look.x) * .0055; P.pitch = Math.max(-1.55, Math.min(1.55, P.pitch - (p.y - look.y) * .0055));
-    look.x = p.x; look.y = p.y; if (Math.hypot(p.x - look.sx, p.y - look.sy) > 10) look.moved = true;
+    if (look.mode === 'break') { if (Math.hypot(p.x - look.ax, p.y - look.ay) > 5) { eraseSweep(look, p.x, p.y); look.x = p.x; look.y = p.y; look.ax = p.x; look.ay = p.y; look.moved_t = performance.now(); } }
+    else if (!look.moved && !car.on && Math.hypot(p.x - look.sx, p.y - look.sy) > 10 && performance.now() - look.t >= LP) { /* held first, then dragged: erase mode */
+      const t0 = performance.now(); look.mode = 'break'; look.moved = true; look.lock = null; look.q = []; look.qset = new Set(); look.last = t0; look.moved_t = t0; look.ax = p.x; look.ay = p.y; crack.visible = false; look.key = null; try { navigator.vibrate && navigator.vibrate(18); } catch (err) {}
+      eraseQueue(look, look.sx, look.sy); look.x = look.sx; look.y = look.sy; eraseSweep(look, p.x, p.y); look.x = p.x; look.y = p.y;
+    } else {
+      P.yaw -= (p.x - look.x) * .0055; P.pitch = Math.max(-1.55, Math.min(1.55, P.pitch - (p.y - look.y) * .0055));
+      look.x = p.x; look.y = p.y; if (Math.hypot(p.x - look.sx, p.y - look.sy) > 10) look.moved = true;
+    }
   }
 });
 const endPtr = e => {
   if (joy && e.pointerId === joy.id) { joy = null; joyV.f = joyV.s = 0; joyKnob.style.transform = ''; }
-  else if (look && e.pointerId === look.id) { if (!look.moved && !look.broke && e.type === 'pointerup' && performance.now() - look.t < LP) { const th = targetAt(look.x, look.y); if (th) act('place', th); } crack.visible = false; look = null; }
+  else if (look && e.pointerId === look.id) { const lk = look; crack.visible = false; look = null; if (lk.mode === 'break') for (const qh of lk.q) if (world[I(qh.x, qh.y, qh.z)]) act('break', qh); /* blocks the finger already passed over still go when it lifts */ if (!lk.moved && !lk.broke && e.type === 'pointerup' && performance.now() - lk.t < LP) { try { const th = targetAt(lk.x, lk.y); if (th) act('place', th); } catch (err) { console.error(err); } } }
 };
 zone.addEventListener('pointerup', endPtr); zone.addEventListener('pointercancel', endPtr);
 const holdBtn = (id, on, off) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); on(); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => b.addEventListener(t, off)); };
@@ -422,21 +468,47 @@ function targetAt(px, py) {
 }
 /* ---------- doors (stored as two voxels: id = DOOR0 + type*16 + dir*4 + open*2 + top) ---------- */
 const doorMeshes = new Map();
-function doorSync(x, y, z) {
+const isBorderFam = t => { const d = dk(t); return d.border !== undefined || d.post === true; }; /* garden borders and their posts connect to each other */
+function borderConn(x, y, z) { return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => { const v = inB(x + dx, y, z + dz) ? world[I(x + dx, y, z + dz)] : 0; return v >= DOOR0 && isBorderFam((v - DOOR0) >> 4); }); }
+const _pm = new THREE.Matrix4(), printInst = {};
+function printAdd(type, k, x, y, z) { /* printed blocks are drawn as one instanced mesh per print, so hundreds of them stay cheap */
+  let p = printInst[type]; if (!p) p = printInst[type] = { mesh: null, keys: [], idx: new Map(), cap: 0, part: DoorKit.part(type) };
+  if (p.keys.length >= p.cap) { const cap = Math.max(64, p.cap * 2), m = new THREE.InstancedMesh(p.part.g, p.part.mat, cap); m.frustumCulled = false;
+    if (p.mesh) { for (let i = 0; i < p.keys.length; i++) { p.mesh.getMatrixAt(i, _pm); m.setMatrixAt(i, _pm); } scene.remove(p.mesh); p.mesh.dispose(); } p.mesh = m; p.cap = cap; scene.add(m); }
+  const i = p.keys.length; _pm.makeTranslation(x + .5, y, z + .5); p.mesh.setMatrixAt(i, _pm); p.keys.push(k); p.idx.set(k, i); p.mesh.count = p.keys.length; p.mesh.instanceMatrix.needsUpdate = true;
+}
+function printDel(k, type) {
+  const p = printInst[type]; if (!p || !p.idx.has(k)) return; const i = p.idx.get(k), last = p.keys.length - 1;
+  if (i !== last) { p.mesh.getMatrixAt(last, _pm); p.mesh.setMatrixAt(i, _pm); const lk = p.keys[last]; p.keys[i] = lk; p.idx.set(lk, i); }
+  p.keys.pop(); p.idx.delete(k); p.mesh.count = p.keys.length; p.mesh.instanceMatrix.needsUpdate = true;
+}
+function dropDoor(k, d) { if (d.print) printDel(k, d.type); else scene.remove(d.root); doorMeshes.delete(k); }
+function doorSync(x, y, z, quiet) {
   const k = I(x, y, z), b = world[k], have = doorMeshes.get(k);
   if (b >= DOOR0 && !((b - DOOR0) & 1)) {
-    const v = b - DOOR0, type = v >> 4, dir = (v >> 2) & 3, open = (v >> 1) & 1;
-    if (have && have.type === type && have.dir === dir) { have.open = open; return; }
-    if (have) scene.remove(have.root);
-    const m = DoorKit.make(THREE, type); m.root.position.set(x + .5, y, z + .5); m.root.rotation.y = dir * Math.PI / 2; m.leaves.forEach(l => { l.g.rotation.y = open ? l.ang : 0; }); scene.add(m.root);
-    doorMeshes.set(k, { root: m.root, leaves: m.leaves, type, dir, open });
-  } else if (have && b < DOOR0) { scene.remove(have.root); doorMeshes.delete(k); }
+    const v = b - DOOR0, type = v >> 4, dir = (v >> 2) & 3, open = (v >> 1) & 1, d = dk(type), c = d.border !== undefined ? borderConn(x, y, z) : null, sig = c ? c.join() : '';
+    if (have && have.type === type && have.dir === dir && have.sig === sig) { have.open = open; return; }
+    if (have) dropDoor(k, have);
+    if (d.kind === 'print') { printAdd(type, k, x, y, z); doorMeshes.set(k, { print: true, leaves: [], type, dir, open, sig }); return; }
+    let m, rot = dir * Math.PI / 2;
+    if (c && (c[0] || c[1]) && (c[2] || c[3])) m = DoorKit.makeCorner(THREE, type, c); /* a turn: two half panels + post */
+    else { m = DoorKit.make(THREE, type); if (c && (c[0] || c[1])) rot = 0; else if (c && (c[2] || c[3])) rot = Math.PI / 2; } /* straight run follows its neighbours */
+    let px = x + .5, py = y, pz = z + .5;
+    if (d.mount === 'wall') { px -= .5 * Math.sin(rot); pz -= .5 * Math.cos(rot); py += .15; } else if (d.mount === 'ceiling') py += 1; /* torch on a wall / lamp hanging from the ceiling */
+    m.root.position.set(px, py, pz); m.root.rotation.y = rot; m.leaves.forEach(l => { l.g.rotation.y = open ? l.ang : 0; }); scene.add(m.root);
+    const gl = d.glow ? DoorKit.glow(THREE, type) : null; if (gl) m.root.add(gl);
+    doorMeshes.set(k, { root: m.root, leaves: m.leaves, type, dir, open, sig, glow: gl, ph: Math.random() * 6.28 });
+    if (!quiet && isBorderFam(type)) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nv = inB(x + dx, y, z + dz) ? world[I(x + dx, y, z + dz)] : 0; if (nv >= DOOR0 && !((nv - DOOR0) & 1)) doorSync(x + dx, y, z + dz, true); }
+  } else if (have && b < DOOR0) {
+    dropDoor(k, have);
+    if (!quiet && isBorderFam(have.type)) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nv = inB(x + dx, y, z + dz) ? world[I(x + dx, y, z + dz)] : 0; if (nv >= DOOR0 && !((nv - DOOR0) & 1)) doorSync(x + dx, y, z + dz, true); }
+  }
 }
 function syncAllDoors() {
-  doorMeshes.forEach(d => scene.remove(d.root)); doorMeshes.clear(); if (!window.DoorKit) return;
-  for (let k = 0; k < world.length; k++) { const b = world[k]; if (b >= DOOR0 && !((b - DOOR0) & 1)) { const x = k % W, z = Math.floor(k / W) % D, y = Math.floor(k / (W * D)); doorSync(x, y, z); } }
+  doorMeshes.forEach(d => { if (!d.print) scene.remove(d.root); }); doorMeshes.clear(); Object.keys(printInst).forEach(t => { if (printInst[t].mesh) scene.remove(printInst[t].mesh); delete printInst[t]; }); if (!window.DoorKit) return;
+  for (let k = 0; k < world.length; k++) { const b = world[k]; if (b >= DOOR0 && !((b - DOOR0) & 1)) { const x = k % W, z = Math.floor(k / W) % D, y = Math.floor(k / (W * D)); doorSync(x, y, z, true); } }
 }
-function doorAnim(dt) { doorMeshes.forEach(d => d.leaves.forEach(l => { const t = d.open ? l.ang : 0, c = l.g.rotation.y; if (c !== t) l.g.rotation.y = Math.abs(t - c) < .01 ? t : c + (t - c) * Math.min(1, 14 * dt); })); }
+function doorAnim(dt) { const now = performance.now() / 1000; doorMeshes.forEach(d => { d.leaves.forEach(l => { const t = d.open ? l.ang : 0, c = l.g.rotation.y; if (c !== t) l.g.rotation.y = Math.abs(t - c) < .01 ? t : c + (t - c) * Math.min(1, 14 * dt); }); if (d.glow) { const g = dk(d.type).glow, t = now * 1 + d.ph, f = g.f ? 1 + .08 * Math.sin(t * 11) + .05 * Math.sin(t * 23.7 + 1.3) : 1; d.glow.scale.setScalar(g.r * 2 * f); } }); }
 const dk = t => DEFS[t] || {};
 const fenceAt = (x, y, z) => inB(x, y, z) && world[I(x, y, z)] >= DOOR0 && ['fence', 'gate'].includes(dk((world[I(x, y, z)] - DOOR0) >> 4).kind);
 function doorBase(x, y, z) { return ((world[I(x, y, z)] - DOOR0) & 1) ? y - 1 : y; }
@@ -456,27 +528,59 @@ function removeDoor(x, y, z) {
   const rm = (cx, cz) => { const two = dk((world[I(cx, yb, cz)] - DOOR0) >> 4).kind === 'door'; setBlock(cx, yb, cz, 0); if (two) setBlock(cx, yb + 1, cz, 0); };
   rm(x, z); if (pc) rm(pc[0], pc[1]);
 }
-function placeDoor(x, y, z, type) {
-  const d = dk(type), two = d.kind === 'door', n = two ? 2 : 1, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+function placeShape(x, y, z, item) { /* coloured slab / stair */
+  if (!inB(x, y, z) || y < 1 || world[I(x, y, z)] || carBlocksCell(x, y, z)) return;
+  const c = (item - SHAPEI) >> 1, kind = (item - SHAPEI) & 1, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+  const dir = Math.abs(fx) > Math.abs(fz) ? (fx > 0 ? 1 : 3) : (fz > 0 ? 0 : 2), id = SHAPE0 + c * 8 + kind * 4 + (kind ? dir : 0);
+  world[I(x, y, z)] = id; const hit = collides(P.x, P.y, P.z); world[I(x, y, z)] = 0; if (hit) return;
+  setBlock(x, y, z, id);
+}
+function placeDoor(x, y, z, type, face) {
+  const d = dk(type), two = d.kind === 'door', n = two ? 2 : 1, light = d.kind === 'light', fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
   let dir = Math.abs(fx) > Math.abs(fz) ? (fx > 0 ? 1 : 3) : (fz > 0 ? 0 : 2);
   if (d.kind === 'fence' || d.kind === 'gate') dir = (fenceAt(x + 1, y, z) || fenceAt(x - 1, y, z)) ? 0 : (fenceAt(x, y, z + 1) || fenceAt(x, y, z - 1)) ? 1 : (dir & 1) ? 0 : 1; /* join the fence line */
   else if (d.front) dir = ((Math.round(P.yaw / (Math.PI / 2)) % 4) + 4) % 4; /* decorated front towards you */
+  if (light) {
+    if (d.mount === 'wall') { if (!face || face[1] !== 0) return; dir = face[0] > 0 ? 1 : face[0] < 0 ? 3 : face[2] > 0 ? 0 : 2; const wx = x - face[0], wz = z - face[2], wv = inB(wx, y, wz) ? world[I(wx, y, wz)] : 0; if (!wv || wv >= DOOR0) return; } /* a wall torch needs a wall */
+    else if (d.mount === 'floor') { const bv = y >= 1 ? world[I(x, y - 1, z)] : 0; if (!bv || bv >= DOOR0) return; dir = 0; } /* a torch / candle / lantern stands on a block */
+    else dir = 0;
+  }
   const cells = [[x, z, type]]; if (d.partner !== undefined) { const L = latVec(dir); cells.push([x + L[0] * d.pside, z + L[1] * d.pside, d.partner]); }
   for (const [cx, cz] of cells) for (let k = 0; k < n; k++) {
     if (!inB(cx, y + k, cz) || y < 1 || world[I(cx, y + k, cz)] || carBlocksCell(cx, y + k, cz)) return;
-    if (cx + 1 > P.x - PW && cx < P.x + PW && cz + 1 > P.z - PW && cz < P.z + PW && y + k + 1 > P.y && y + k < P.y + PH) return;
+    if (!light && cx + 1 > P.x - PW && cx < P.x + PW && cz + 1 > P.z - PW && cz < P.z + PW && y + k + 1 > P.y && y + k < P.y + PH) return;
   }
-  for (const [cx, cz, t] of cells) { const b = DOOR0 + t * 16 + dir * 4; setBlock(cx, y, cz, b); if (two) setBlock(cx, y + 1, cz, b + 1); }
+  for (const [cx, cz, t] of cells) { const b = DOOR0 + t * 16 + dir * 4 + (light ? 2 : 0); /* lamps are not solid (open bit) */ setBlock(cx, y, cz, b); if (two) setBlock(cx, y + 1, cz, b + 1); }
+}
+/* press and hold, then drag: blocks under the finger break one after another at a calm pace; keep holding and it keeps digging */
+const ERASE_STEP = 130, ERASE_IDLE = 190; /* ms per block while dragging / while the finger rests */
+function eraseQueue(lk, x, y) { /* remember the blocks the finger passes over (one wall layer at a time) */
+  const h = targetAt(x, y); if (!h) return;
+  const obj = world[I(h.x, h.y, h.z)] >= DOOR0, ax = h.n[0] ? 0 : h.n[1] ? 1 : 2, layer = ax === 0 ? h.x : ax === 1 ? h.y : h.z;
+  if (!obj) { if (lk.lock && (lk.lock.ax !== ax || lk.lock.layer !== layer)) return; if (!lk.lock) lk.lock = { ax, layer }; }
+  const key = I(h.x, h.y, h.z); if (lk.qset.has(key) || lk.q.length >= 60) return; lk.q.push(h); lk.qset.add(key);
+}
+function eraseSweep(lk, px, py) {
+  const dx = px - lk.x, dy = py - lk.y, n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 10));
+  for (let i = 1; i <= n; i++) eraseQueue(lk, lk.x + dx * i / n, lk.y + dy * i / n);
+}
+function eraseTick(lk, now) {
+  const idle = now - lk.moved_t > 140, step = lk.q.length ? Math.max(60, ERASE_STEP - 10 * lk.q.length) : ERASE_IDLE;
+  let nxt = lk.q[0] || null; if (!nxt && idle) { nxt = targetAt(lk.x, lk.y); if (nxt && nxt.y <= 0) nxt = null; }
+  if (nxt) { crack.visible = true; crack.position.set(nxt.x + .5, nxt.y + .5, nxt.z + .5); crack.material.opacity = .45; } else crack.visible = false;
+  if (!nxt || now - lk.last < step) return;
+  if (lk.q.length) { lk.q.shift(); lk.qset.delete(I(nxt.x, nxt.y, nxt.z)); if (!world[I(nxt.x, nxt.y, nxt.z)]) return; } else lk.lock = null; /* resting finger: dig on, a new layer is fine */
+  act('break', nxt); lk.last = now; try { navigator.vibrate && navigator.vibrate(8); } catch (e) {}
 }
 function act(kind, h) {
   if (car.on) return;
   h = h || target(); if (!h) return;
   const hv = world[I(h.x, h.y, h.z)];
-  if (hv >= DOOR0) { if (kind === 'break') { removeDoor(h.x, h.y, h.z); return; } const kd = dk((hv - DOOR0) >> 4).kind; if (kd !== 'fence' && kd !== 'window') { toggleDoor(h.x, h.y, h.z); return; } }
+  if (hv >= DOOR0) { if (kind === 'break') { removeDoor(h.x, h.y, h.z); return; } const kd = dk((hv - DOOR0) >> 4).kind; if (kd === 'light') return; if (kd !== 'fence' && kd !== 'window' && kd !== 'print') { toggleDoor(h.x, h.y, h.z); return; } }
   if (kind === 'break') { if (h.y > 0) setBlock(h.x, h.y, h.z, 0); return; }
   const x = h.x + h.n[0], y = h.y + h.n[1], z = h.z + h.n[2];
   if (hot[sel] >= SHAPEI && hot[sel] < SHAPEI + 100) { placeShape(x, y, z, hot[sel]); return; }
-  if (hot[sel] >= DOORI && hot[sel] < DOORI + 100) { placeDoor(x, y, z, hot[sel] - DOORI); return; }
+  if (hot[sel] >= DOORI && hot[sel] < DOORI + 100) { placeDoor(x, y, z, hot[sel] - DOORI, h.n); return; }
   if (!inB(x, y, z) || y < 1 || world[I(x, y, z)] || carBlocksCell(x, y, z)) return;
   if (x + 1 > P.x - PW && x < P.x + PW && z + 1 > P.z - PW && z < P.z + PW && y + 1 > P.y && y < P.y + PH) return;
   setBlock(x, y, z, hot[sel]);
@@ -488,7 +592,7 @@ const drvBtn = $('btnDrive');
 function colTop(x, z, fromY) {
   if (x < 0 || z < 0 || x >= W || z >= D) return 99;
   const xi = Math.floor(x), zi = Math.floor(z); let y = Math.min(H - 1, Math.floor(fromY));
-  while (y >= 0) { const b = world[I(xi, y, zi)]; if (b && b !== LEAVES) break; y--; } /* leaves are not ground */
+  while (y >= 0) { const b = world[I(xi, y, zi)]; if (b && b !== LEAVES && !(b >= DOOR0 && ((b - DOOR0) & 2))) break; y--; } /* leaves are not ground */
   if (y >= 0 && isShape(world[I(xi, y, zi)])) return y + ((((world[I(xi, y, zi)] - SHAPE0) >> 2) & 1) ? 1 : .5);
   return y + 1;
 }
@@ -613,10 +717,38 @@ $('btnReset').addEventListener('click', e => {
   const b = e.currentTarget;
   if (!resetArm) { b.textContent = 'Sure? Tap again to erase'; resetArm = setTimeout(() => { resetArm = 0; b.textContent = 'New World'; }, 3500); return; }
   clearTimeout(resetArm); resetArm = 0; b.textContent = 'New World';
-  edits.clear(); try { localStorage.removeItem(KEY); } catch (x) {} generate(); rebuildAll(); syncAllDoors(); spawn(); placeCar();
+  edits.clear(); try { localStorage.removeItem(KEY); } catch (x) {} generate(); computeLightAll(); rebuildAll(); syncAllDoors(); spawn(); placeCar();
 });
 
 /* ---------- main loop ---------- */
+/* ---------- day and night ---------- */
+const TOD = { mode: 'auto', t: .12 }; try { const m = localStorage.getItem('opencraft.time'); if (m === 'day' || m === 'night' || m === 'auto') TOD.mode = m; if (m === 'night') TOD.t = .75; else if (m === 'day') TOD.t = .25; } catch (e) {}
+const sunMesh = new THREE.Sprite(new THREE.SpriteMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, 'rgba(255,250,220,1)'); r.addColorStop(.35, 'rgba(255,230,150,1)'); r.addColorStop(.42, 'rgba(255,210,110,.45)'); r.addColorStop(1, 'rgba(255,190,90,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })(), fog: false, depthWrite: false, transparent: true }));
+const moonMesh = new THREE.Sprite(new THREE.SpriteMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = 'rgba(225,232,255,1)'; g.beginPath(); g.arc(32, 32, 20, 0, 7); g.fill(); g.fillStyle = 'rgba(185,195,230,.55)'; for (const [x, y, r] of [[26, 26, 5], [38, 36, 4], [30, 42, 3], [40, 24, 3]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } const gl = g.createRadialGradient(32, 32, 18, 32, 32, 32); gl.addColorStop(0, 'rgba(200,215,255,.35)'); gl.addColorStop(1, 'rgba(200,215,255,0)'); g.fillStyle = gl; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })(), fog: false, depthWrite: false, transparent: true }));
+sunMesh.scale.setScalar(26); moonMesh.scale.setScalar(20); scene.add(sunMesh, moonMesh);
+const starGeo = new THREE.BufferGeometry(), starPos = []; { const r = mulberry(11); for (let i = 0; i < 420; i++) { const u = r() * 2 - 1, a = r() * 6.2832, k = Math.sqrt(1 - u * u); starPos.push(Math.cos(a) * k * 175, Math.abs(u) * 175 * .98 + 6, Math.sin(a) * k * 175); } }
+starGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(starPos), 3));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false })); scene.add(stars);
+const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
+let nightNow = 0;
+function updateSky(dt) {
+  if (TOD.mode === 'auto') TOD.t = (TOD.t + dt / 600) % 1; /* a whole day takes 10 minutes */
+  else { let d = (TOD.mode === 'day' ? .25 : .75) - TOD.t; d -= Math.round(d); TOD.t = (TOD.t + d * Math.min(1, dt * 1.4) + 1) % 1; }
+  const a = TOD.t * 6.2832, elev = Math.sin(a), day = sm(-.14, .22, elev), tw = Math.exp(-Math.pow(elev / .16, 2)); nightNow = 1 - day;
+  const ar = mix(.17, 1, day) * (1 + .04 * tw), ag = mix(.21, 1, day) * (1 - .1 * tw * day), ab = mix(.36, 1, day) * (1 - .26 * tw * day);
+  ambU.value.set(Math.min(1, ar), ag, ab);
+  let r = mix(.02, .557, day), g = mix(.035, .788, day), b = mix(.1, 1, day); const k = tw * .6 * (.3 + .7 * day); r = mix(r, 1, k); g = mix(g, .55, k); b = mix(b, .3, k);
+  if (uw) { r = .165 * ar; g = .37 * ag; b = .66 * ab; }
+  scene.background.setRGB(r, g, b); scene.fog.color.setRGB(r, g, b);
+  const cp = camera.position, dx = Math.cos(a), dy = Math.sin(a);
+  sunMesh.position.set(cp.x + dx * 150, cp.y + dy * 150, cp.z + .3 * 150); moonMesh.position.set(cp.x - dx * 150, cp.y - dy * 150, cp.z - .3 * 150);
+  sunMesh.visible = dy > -.12 && !uw; moonMesh.visible = dy < .12 && !uw; stars.position.copy(cp); stars.material.opacity = uw ? 0 : Math.max(0, Math.min(1, (nightNow - .45) * 2.2));
+  cmat.color.setRGB(mix(.22, 1, day) * (1 + .03 * tw), mix(.25, 1, day) * (1 - .12 * tw * day), mix(.4, 1, day) * (1 - .3 * tw * day));
+  water.material.color.setRGB(.227 * ar, .471 * ag, .788 * ab);
+  if (window.DoorKit) DoorKit.ambient(ar, ag, ab, nightNow); if (carMesh) carMesh.material.color.setRGB(ar, ag, ab);
+}
+$('btnTime').addEventListener('click', () => { TOD.mode = TOD.mode === 'auto' ? 'day' : TOD.mode === 'day' ? 'night' : 'auto'; try { localStorage.setItem('opencraft.time', TOD.mode); } catch (e) {} $('btnTime').textContent = 'Time: ' + (TOD.mode === 'auto' ? 'Auto' : TOD.mode === 'day' ? 'Day' : 'Night'); });
+$('btnTime').textContent = 'Time: ' + (TOD.mode === 'auto' ? 'Auto' : TOD.mode === 'day' ? 'Day' : 'Night');
 let last = performance.now(), fN = 0, fT = 0, lowRuns = 0, warm = 3, uw = false;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -634,11 +766,12 @@ function frame(now) {
       crack.visible = true; crack.position.set(tg.x + .5, tg.y + .5, tg.z + .5); crack.material.opacity = .1 + .6 * pr;
       if (pr >= 1) { act('break', tg); look.broke = true; look.key = null; try { navigator.vibrate && navigator.vibrate(12); } catch (e) {} }
     } else { crack.visible = false; look.key = null; }
-  } else crack.visible = false;
+  } else if (playing && look && look.mode === 'break') eraseTick(look, now);
+  else crack.visible = false;
   for (const c of clouds) { c.position.x += dt * .9; if (c.position.x > W + 50) c.position.x = -50; }
   const under = P.y + EYE < SEA + .9;
-  if (under !== uw) { uw = under; const c = under ? WATER_FOG : SKY; scene.background.set(c); scene.fog.color.set(c); scene.fog.near = under ? 1 : 40; scene.fog.far = under ? 26 : 110; }
-  doorAnim(dt);
+  if (under !== uw) { uw = under; scene.fog.near = under ? 1 : 40; scene.fog.far = under ? 26 : 110; }
+  doorAnim(dt); updateSky(dt);
   renderer.render(scene, camera);
   fN++; fT += raw; warm -= raw;
   if (fT >= .5) {
@@ -653,7 +786,7 @@ function start() {
   atlasCv.toBlob(bl => { atlasURL = URL.createObjectURL(bl); begin(); });
 }
 function begin() {
-  buildHotbar(); buildBag(); loadEdits(); generate(); applyEdits(); rebuildAll(); syncAllDoors(); spawn(); placeCar(); selectSlot(0); nameEl.classList.remove('on');
+  buildHotbar(); buildBag(); loadEdits(); generate(); applyEdits(); computeLightAll(); rebuildAll(); syncAllDoors(); spawn(); placeCar(); selectSlot(0); nameEl.classList.remove('on');
   requestAnimationFrame(frame);
 }
 const loadImg = (src, y, next) => { if (!src) return next(); const im = new Image(); im.onload = () => { atlasCv.getContext('2d').drawImage(im, 0, y); next(); }; im.onerror = next; im.src = src; };
