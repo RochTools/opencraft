@@ -132,3 +132,13 @@ body { --slot: var(--slotw, min(44px, calc((100vw - 16px) / 9 - 4px))); }
 #bagCats { gap: 5px; }
 .cat { padding: 6px 3px; font-size: .78rem; }
 #bagCats { width: 96px; gap: 4px; }
+
+/* bag: fixed-size card, the title row (with Close) stays on top, tabs and blocks scroll separately */
+#bag { padding: 8px; overflow: hidden; align-items: stretch; justify-content: center; }
+.bagcard { height: 100%; max-height: none; margin: 0 auto; padding: 8px 10px 10px; display: flex; flex-direction: column; overflow: hidden; }
+#bagTop { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; padding-bottom: 6px; }
+#bagTop h1 { margin: 0; font-size: 1.7rem; }
+#bagTop .small { width: auto; margin: 0; padding: 9px 22px; background: #1d6fb8; color: #fff; border-color: #1d6fb8; font-weight: 700; }
+#bagBody { flex: 1; min-height: 0; display: flex; gap: 8px; align-items: stretch; }
+#bagCats { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-right: 2px; }
+#bagGrid { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; align-content: start; margin: 0; padding: 2px; }
