@@ -21,7 +21,7 @@ window.CREDITS = [
     links: [{ label: 'View model on Sketchfab', url: 'https://sketchfab.com/3d-models/crimson-nylium-b6785b6010bf4a2c8845215e5157a645' }, { label: 'Author profile', url: 'https://sketchfab.com/squadalias01' }, { label: 'License', url: 'http://creativecommons.org/licenses/by/4.0/' }] },
   { title: 'Dirt Path', by: 'by Soy (squadalias01)', license: 'CC BY 4.0',
     links: [{ label: 'View model on Sketchfab', url: 'https://sketchfab.com/3d-models/dirt-path-c989ba21cbb5412889bbeecc19193ab6' }, { label: 'Author profile', url: 'https://sketchfab.com/squadalias01' }, { label: 'License', url: 'http://creativecommons.org/licenses/by/4.0/' }] },
-  { title: 'Blockcraft: colour blocks, slabs, stairs, windows and gates', by: 'original assets supplied with the project', license: '15 colours x block / slab / stair',
+  { title: 'Blockcraft: colour blocks, slabs, stairs, windows, gates, garden borders, printed blocks and lights', by: 'original assets supplied with the project', license: '15 colours x block / slab / stair',
     links: [] },
   { title: 'three.js (r128)', by: 'by mrdoob and the three.js contributors', license: 'MIT License',
     links: [{ label: 'threejs.org', url: 'https://threejs.org/' }, { label: 'GitHub', url: 'https://github.com/mrdoob/three.js' }] }
