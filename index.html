@@ -1,17 +1,33 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Open Craft</title>
+<title>OpenCraft · Your world, your way</title>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/sky-theme.css">
+<link rel="stylesheet" href="css/blue-refinements.css">
+<link rel="stylesheet" href="css/world-travel.css">
 </head>
 <body>
 <div id="app">
+  <div id="startup" role="status" aria-live="polite" data-stage="assets">
+    <div class="loadnav"><div class="brand-lockup"><span class="brand-cube"><svg viewBox="0 0 64 72" fill="none" aria-hidden="true"><path d="M32 3 60 19 32 35 4 19 32 3Z" fill="#fff"/><path d="M4 19 32 35v33L4 52V19Z" fill="#9ed6f5"/><path d="m32 35 28-16v33L32 68V35Z" fill="#65b4e9"/><path d="M32 3 60 19v33L32 68 4 52V19L32 3Z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="m4 19 28 16 28-16M32 35v33" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="m18 11 28 16M18 27l28-16M18 27v33M46 27v33M4 35l28 16 28-16" stroke="#fff" stroke-width="1" opacity=".35"/></svg></span>OpenCraft</div><span class="offline-pill">A whole world. Fully offline.</span></div>
+    <div class="loadcard">
+      <div class="loader-art" aria-hidden="true"><svg class="load-orbit" viewBox="0 0 162 162"><circle class="orbit-track" cx="81" cy="81" r="70"/><circle id="loadRing" class="orbit-progress" cx="81" cy="81" r="70" stroke-dasharray="439.823" stroke-dashoffset="439.823"/></svg><div class="loadmark"><svg viewBox="0 0 64 72" fill="none" aria-hidden="true"><path d="M32 3 60 19 32 35 4 19 32 3Z" fill="#fff"/><path d="M4 19 32 35v33L4 52V19Z" fill="#9ed6f5"/><path d="m32 35 28-16v33L32 68V35Z" fill="#65b4e9"/><path d="M32 3 60 19v33L32 68 4 52V19L32 3Z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="m4 19 28 16 28-16M32 35v33" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="m18 11 28 16M18 27l28-16M18 27v33M46 27v33M4 35l28 16 28-16" stroke="#fff" stroke-width="1" opacity=".35"/></svg></div><span class="load-spark one"></span><span class="load-spark two"></span><span class="load-spark three"></span></div>
+      <div class="loadoverline">A LITTLE WORLD. ENDLESS POSSIBILITIES.</div>
+      <h1>Something wonderful<br>is <span>taking shape.</span></h1>
+      <div class="load-status"><div class="load-status-heading"><span id="loadTitle">Preparing your world</span><span id="loadPercent">0%</span></div><div class="loadtrack" role="progressbar" aria-label="Game preparation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="loadFill"></div></div><p id="loadDetail">Preparing local files…</p></div>
+      <div class="load-steps" aria-hidden="true"><span class="step-assets"><i></i>Assets</span><span class="step-world"><i></i>Your world</span><span class="step-ready"><i></i>Ready to play</span></div>
+      <p class="loadurdu">Your world is getting ready…</p>
+    </div>
+    <div class="loadbottom">LOAD ONCE <span>·</span> IMAGINE ENDLESSLY</div>
+  </div>
   <canvas id="c"></canvas>
   <div id="zone"></div>
   <div id="cross"></div>
   <div id="fps"></div>
+  <div id="vehicleTelemetry" aria-label="Vehicle speed and ground status"></div>
   <div id="blockname"></div>
   <div id="hotbar"></div>
   <div id="joyBase"><div id="joyKnob"></div></div>
@@ -27,14 +43,18 @@
   <button class="gbtn" id="btnMenu" aria-label="Menu">☰</button>
 
   <div id="overlay">
-    <div class="card">
-      <h1>Open Craft</h1>
+    <div class="card menu-card">
+      <div class="menu-logo"><svg viewBox="0 0 64 72" fill="none" aria-hidden="true"><path d="M32 3 60 19 32 35 4 19 32 3Z" fill="#fff"/><path d="M4 19 32 35v33L4 52V19Z" fill="#9ed6f5"/><path d="m32 35 28-16v33L32 68V35Z" fill="#65b4e9"/><path d="M32 3 60 19v33L32 68 4 52V19L32 3Z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="m4 19 28 16 28-16M32 35v33" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="m18 11 28 16M18 27l28-16M18 27v33M46 27v33M4 35l28 16 28-16" stroke="#fff" stroke-width="1" opacity=".35"/></svg></div>
+      <div class="menu-eyebrow">YOUR WORLD, YOUR WAY</div>
+      <h1>OpenCraft</h1>
       <p id="err"></p>
-      <button class="big" id="btnStart">Play</button>
-      <button class="small" id="btnFs">Fullscreen</button>
+      <button class="big" id="btnStart" aria-label="Play">Play</button>
+      <div class="menu-actions">
+      <button class="small" id="btnFs" aria-label="Fullscreen">Fullscreen</button>
       <button class="small" id="btnTime">Time: Auto</button>
       <button class="small" id="btnReset">New World</button>
-      <button class="small" id="btnCredits">Credits &amp; Contributors</button>
+      <button class="small" id="btnCredits" aria-label="Credits &amp; Contributors">Credits &amp; Contributors</button>
+      </div><div class="menu-footer">CREATE · EXPLORE · MAKE IT YOURS</div>
     </div>
   </div>
   <div id="credits" hidden>
@@ -47,12 +67,15 @@
   </div>
   <div id="bag" hidden>
     <div class="card bagcard">
-      <div id="bagTop"><h1>Bag</h1><button class="small" id="bagClose">Close</button></div>
+      <div id="bagTop"><div><div class="bag-eyebrow">A LITTLE OF EVERYTHING</div><h1>Bag</h1></div><span class="bag-caption">Pick a block. Make it yours.</span><button class="small" id="bagClose" aria-label="Close">Close</button></div>
       <div id="bagBody"><div id="bagCats"></div><div id="bagGrid"></div></div>
     </div>
   </div>
 </div>
 
+<script>
+window.OCBoot={value:0,history:[],set(value,title,detail){this.value=Math.max(this.value,Math.min(100,value));document.getElementById('loadTitle').textContent=title;document.getElementById('loadDetail').textContent=detail||'';document.getElementById('loadFill').style.width=this.value+'%';document.getElementById('loadPercent').textContent=Math.floor(this.value)+'%';document.getElementById('loadRing').setAttribute('stroke-dashoffset',String(439.823*(1-this.value/100)));document.querySelector('.loadtrack').setAttribute('aria-valuenow',String(Math.floor(this.value)));document.getElementById('startup').dataset.stage=this.value<63?'assets':this.value<96?'world':'ready';this.history.push({progress:this.value,title});},finish(){this.set(100,'Ready to play','All assets prepared');document.getElementById('startup').hidden=true;},fail(message){document.getElementById('loadTitle').textContent='Could not finish loading';document.getElementById('loadDetail').textContent=message;document.getElementById('startup').classList.add('failed');}};
+</script>
 <script src="js/lib/three.min.js"></script>
 <script src="js/data/tiles.js"></script>
 <script src="js/data/pack2.js"></script>
@@ -64,6 +87,14 @@
 <script src="js/data/objects.js"></script>
 <script src="js/doors.js"></script>
 <script src="js/car.js"></script>
+<script src="js/data/furniture.js"></script>
+<script src="js/placement-volumes.js"></script>
+<script src="js/furniture.js"></script>
+<script src="js/vehicle-terrain.js"></script>
+<script src="js/vehicle-physics.js"></script>
+<script src="js/render-zones.js"></script>
+<script src="js/coarse-terrain.js"></script>
+<script src="js/portals.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>
