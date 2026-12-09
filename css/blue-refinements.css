@@ -1,0 +1,80 @@
+/* v7 · requested blue refinements only.
+   Gameplay hotbar/joystick/control rules are intentionally not touched. */
+
+/* Deep-blue startup. No white-tinted panels, gradient stops or decorations. */
+#startup{background:radial-gradient(ellipse at 15% 15%,#155c9f 0,transparent 55%),radial-gradient(ellipse at 88% 90%,#114e8b 0,transparent 60%),linear-gradient(135deg,#0c447e,#073668 72%,#0b4179);color:#f4faff}
+#startup::before,#startup::after{border-color:#2773b05c}
+#startup::before{box-shadow:0 0 0 70px #1f65a21a,0 0 0 140px #1d609a12}
+#startup::after{box-shadow:0 0 0 80px #2e79b41c,0 0 0 160px #2b71a614}
+#startup .brand-lockup{color:#ecf7ff}
+#startup .offline-pill{background:#13558e;border-color:#2e76b0;color:#d2eaff}
+#startup .offline-pill::before{background:#79d9ee;box-shadow:0 0 0 3px #4cadd326}
+#startup .orbit-track{stroke:#286ba3;opacity:1}
+#startup .orbit-progress{stroke:#70caff}
+#startup .loadmark{background:linear-gradient(145deg,#237cc0,#12508c);border-color:#3f93d1;box-shadow:0 12px 25px #032d5b3d,inset 0 1px 0 #3c8fc1}
+#startup .loadmark svg [fill="#fff"],#startup .brand-cube svg [fill="#fff"]{fill:#76c8f8}
+#startup .loadmark svg [fill="#9ed6f5"],#startup .brand-cube svg [fill="#9ed6f5"]{fill:#3796db}
+#startup .loadmark svg [fill="#65b4e9"],#startup .brand-cube svg [fill="#65b4e9"]{fill:#1d6bad}
+#startup .loadmark svg [stroke="#fff"],#startup .brand-cube svg [stroke="#fff"]{stroke:#8bd1ff}
+#startup .load-spark{background:#2679b8;border-color:#469cd5}
+#startup .load-spark.three{background:#256b9d;border-color:#337fb6}
+#startup .loadoverline{color:#a3d1ef}
+#startup .loadcard h1{color:#f5fbff}
+#startup .loadcard h1 span{color:#83d2ff}
+#startup .load-status{background:#104f8a;border-color:#2b77b1;box-shadow:0 8px 22px #03264c1a}
+#startup #loadTitle,#startup #loadPercent{color:#f4faff}
+#startup .loadtrack{background:#0a3a6e}
+#startup #loadFill{background:linear-gradient(90deg,#2fa1e2,#7ed6ff)}
+#startup .loadcard #loadDetail{color:#bbdef5}
+#startup .load-steps{color:#85b5db}
+#startup .load-steps i{border-color:#4b8dbd}
+#startup[data-stage="assets"] .step-assets,#startup[data-stage="world"] .step-world,#startup[data-stage="ready"] .step-ready{color:#effaff}
+#startup[data-stage="assets"] .step-assets i,#startup[data-stage="world"] .step-world i,#startup[data-stage="ready"] .step-ready i{background:#7bd7ff;border-color:#7bd7ff;box-shadow:0 0 0 3px #278bca33}
+#startup[data-stage="world"] .step-assets i,#startup[data-stage="ready"] .step-assets i,#startup[data-stage="ready"] .step-world i{background:#3e9bd1;border-color:#3e9bd1}
+#startup .loadcard .loadurdu,#startup .loadbottom{color:#a2cceb}
+#startup.failed #loadTitle,#startup.failed #loadDetail{color:#ffcfce}
+#startup.failed .orbit-progress{stroke:#ffb8c0}
+
+/* Blue start / pause card and options, all with white labels. */
+#overlay .card{background:linear-gradient(140deg,#155992ed,#0b407de8);border-color:#448ec6;box-shadow:0 14px 45px #0732643d;color:#fff}
+#overlay .menu-logo{background:#1b68a6;border-color:#3a89c3;box-shadow:0 4px 12px #0b35631a}
+#overlay .menu-eyebrow{color:#b2dafa}
+#overlay .card h1{color:#fff}
+#overlay #err{color:#d5ebff!important}
+#overlay .big{background:#1877bd;border-color:#52a2db;color:#fff;box-shadow:0 4px 12px #072e581f}
+#overlay .big::after{color:#fff}
+#overlay .small{background:#195f9d;border-color:#3888c3;color:#fff}
+#overlay .menu-footer{color:#a9d0ef}
+#overlay .big:active{background:#278bcf;border-color:#84c8f5}
+#overlay .small:active{background:#247bb8;border-color:#69b4e7}
+
+/* Narrower blue inventory tiles. Category rail and the blue backdrop stay as v6. */
+#bag #bagGrid{grid-template-columns:repeat(auto-fill,minmax(60px,72px));gap:8px}
+#bag #bagGrid.furniture-grid{grid-template-columns:repeat(auto-fill,minmax(76px,88px));gap:8px}
+#bagGrid .bagitem,#bagGrid .bagitem.new-model{background:#277ab7;border:1px solid #63a7d9;color:#fff;box-shadow:0 2px 7px #17548b0d}
+#bagGrid .bagitem.new-model{padding:10px 5px;min-height:103px;gap:7px}
+#bagGrid .bagitem.new-model .ico{width:64px;height:54px}
+#bagGrid .model-name{color:#fff;font-weight:500}
+#bagGrid .bagitem:active{background:#3a95cf;border-color:#a3d8fb}
+@media(hover:hover){
+ #overlay .big:hover{background:#2387ca;border-color:#7ec6f5;box-shadow:0 5px 18px #06274b33}
+ #overlay .small:hover{background:#2479b5;border-color:#69b5e9}
+ #bagGrid .bagitem:hover{background:#318ac4;border-color:#8ac7ee;box-shadow:0 4px 12px #12508726}
+}
+@media(max-height:560px){
+ #bag #bagGrid{grid-template-columns:repeat(auto-fill,minmax(56px,64px));gap:6px}
+ #bag #bagGrid.furniture-grid{grid-template-columns:repeat(auto-fill,minmax(70px,80px));gap:6px}
+ #bagGrid .bagitem.new-model{padding:8px 4px;min-height:94px;gap:6px}
+ #bagGrid .bagitem.new-model .ico{width:60px;height:48px}
+}
+@media(max-width:600px) and (min-height:561px){
+ #bag #bagGrid{grid-template-columns:repeat(auto-fill,minmax(48px,60px));gap:5px}
+ #bag #bagGrid.furniture-grid{grid-template-columns:repeat(auto-fill,minmax(68px,76px));gap:5px}
+}
+/* Original portrait-to-landscape game rotation uses native width as height. */
+@media(max-width:560px) and (orientation:portrait){
+ #app.rot #bag #bagGrid{grid-template-columns:repeat(auto-fill,minmax(56px,64px));gap:6px}
+ #app.rot #bag #bagGrid.furniture-grid{grid-template-columns:repeat(auto-fill,minmax(70px,80px));gap:6px}
+ #app.rot #bagGrid .bagitem.new-model{padding:8px 4px;min-height:94px;gap:6px}
+ #app.rot #bagGrid .bagitem.new-model .ico{width:60px;height:48px}
+}
