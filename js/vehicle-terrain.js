@@ -1,0 +1,12 @@
+/* v4: Build once, patch only edited columns. Half-block top lookup + packed solid/shape bits.
+   192x192x40 terrain: ~1.5MB height table; no per-physics-step world-column rescans. */
+window.VehicleTerrain={create:function(api){
+'use strict';
+const W=api.width,D=api.depth,H=api.height,N=W*D,world=api.world;
+const Top=H<128?Uint8Array:Uint16Array,top=new Top(N*H),solidLo=new Uint32Array(N),solidHi=new Uint32Array(N),shapeLo=new Uint32Array(N),shapeHi=new Uint32Array(N),shapes=Array.from({length:api.door0-api.shape0},(_,i)=>api.shapeBoxes(api.shape0+i));const shapeTops=shapes.map(list=>Math.max(...list.map(b=>b[4]))*2);let version=0,builds=0,columns=0;
+function column(x,z){if(x<0||z<0||x>=W||z>=D)return;const k=z*W+x;let sl=0,sh=0,pl=0,ph=0,highest=0;for(let y=0;y<H;y++){const v=world[(y*D+z)*W+x],open=v>=api.door0&&((v-api.door0)&2),shape=v>=api.shape0&&v<api.door0;if(v&&!open){if(shape){if(y<32)pl|=1<<y;else ph|=1<<(y-32);}else{if(y<32)sl|=1<<y;else sh|=1<<(y-32);}if(v!==api.leaves)highest=y*2+(shape?shapeTops[v-api.shape0]:2);}top[k*H+y]=highest;}solidLo[k]=sl>>>0;solidHi[k]=sh>>>0;shapeLo[k]=pl>>>0;shapeHi[k]=ph>>>0;columns++;}
+function rebuild(){for(let z=0;z<D;z++)for(let x=0;x<W;x++)column(x,z);version++;builds++;}
+function bits(lo,hi,a,b){if(a>b||b<0||a>=H)return false;a=Math.max(0,a);b=Math.min(H-1,b);if(a<32){const e=Math.min(31,b),m=(0xffffffff<<a)&(0xffffffff>>>(31-e));if((lo&m)!==0)return true;}if(b>=32){const s=Math.max(0,a-32),e=b-32,m=(0xffffffff<<s)&(0xffffffff>>>(31-e));if((hi&m)!==0)return true;}return false;}
+function blockedColumn(x,z,minTop,maxY,baseMin){const k=z*W+x;if(bits(solidLo[k],solidHi[k],Math.floor(minTop),Math.ceil(maxY)-1))return true;if(!bits(shapeLo[k],shapeHi[k],Math.floor(baseMin),Math.ceil(maxY)-1))return false;for(let y=Math.max(0,Math.floor(baseMin));y<=Math.min(H-1,Math.ceil(maxY)-1);y++){const v=world[(y*D+z)*W+x];if(v<api.shape0||v>=api.door0)continue;const list=shapes[v-api.shape0];for(let i=0;i<list.length;i++){const box=list[i],lo=y+box[1],hi=y+box[4];if(hi>baseMin&&hi>minTop&&lo<maxY)return true;}}return false;}
+return {rebuild,updateColumn(x,z){column(x,z);version++;},top(x,z,fromY){x=Math.floor(x);z=Math.floor(z);if(x<0||z<0||x>=W||z>=D)return 99;const y=Math.min(H-1,Math.floor(fromY));return y<0?0:top[(z*W+x)*H+y]*.5;},blockedColumn,get version(){return version},get stats(){return {builds,columnsUpdated:columns,bytes:top.byteLength+solidLo.byteLength+solidHi.byteLength+shapeLo.byteLength+shapeHi.byteLength}}};
+}};

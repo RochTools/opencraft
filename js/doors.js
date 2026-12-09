@@ -38,7 +38,7 @@ window.DoorKit = (function () {
     make(THREE, type) {
       const root = new THREE.Group(), leaves = leavesOf(defs[type]).map(l => { const g = new THREE.Group(); g.position.set(l.px, 0, l.pz); root.add(g); return { g, ang: l.ang }; });
       built[type].forEach(p => { const m = new THREE.Mesh(p.g, p.mat); if (p.mat.transparent) m.renderOrder = 2; (p.leaf >= 0 ? leaves[p.leaf].g : root).add(m); });
-      return { root, leaves };
+      if(window.PlacementVolumes)PlacementVolumes.prepare(root);return { root, leaves };
     },
     /* garden border cell with a turn / T / cross: a half panel towards every connected side plus the matching post in the middle */
     makeCorner(THREE, type, c) {
