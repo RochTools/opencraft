@@ -339,7 +339,7 @@ function cellHitsCarBox(cx, cz, x, z, h, e) { /* does grid cell (cx,cz) overlap 
   return Math.abs(dx * c - dz * s) < CAR_HW + sup - e && Math.abs(dx * s + dz * c) < CAR_HL + sup - e && Math.abs(dx) < Math.abs(CAR_HW * c) + Math.abs(CAR_HL * s) + .5 - e && Math.abs(dz) < Math.abs(CAR_HW * s) + Math.abs(CAR_HL * c) + .5 - e;
 }
 /* All vehicle contacts use the same oriented-box profiles, including the original spawned car. */
-function vehicleProfile(model){return model&&!model.entry.legacyCar?{hw:1.97,hl:2.73,height:3.25}:{hw:1.4,hl:2.3,height:2.05};}
+function vehicleProfile(model){if(model&&model.entry.profile){const q=model.entry.profile;return {hw:q.hw,hl:q.hl,height:q.height};}return model&&!model.entry.legacyCar?{hw:1.97,hl:2.73,height:3.25}:{hw:1.4,hl:2.3,height:2.05};}
 const fleetCache=[];let fleetRevision=-1,fleetPrimary=null;
 function vehicleBodies(){if(fleetRevision===FK.revision&&fleetPrimary===primaryCar?.mesh)return fleetCache;fleetCache.length=0;if(primaryCar)fleetCache.push({mesh:primaryCar.mesh,model:null,...vehicleProfile(null)});for(const m of FK.instances.values())if(m.entry.vehicle)fleetCache.push({mesh:m.root,model:m,...vehicleProfile(m)});fleetRevision=FK.revision;fleetPrimary=primaryCar?.mesh;return fleetCache;}
 
@@ -445,6 +445,25 @@ holdBtn('btnDown', () => downHeld = true, () => downHeld = false);
 let gasH = false, brkH = false, lftH = false, rgtH = false;
 holdBtn('btnGas', () => gasH = true, () => gasH = false); holdBtn('btnBrake', () => brkH = true, () => brkH = false);
 holdBtn('btnLeft', () => lftH = true, () => lftH = false); holdBtn('btnRight', () => rgtH = true, () => rgtH = false);
+
+/* v15 touch recovery: a finger that vanished with the removed race-world iframe must never leave a control stuck or block other fingers */
+const __act=new Set();
+addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;if(__act.size===0&&(joy||look||heldButtons.some(x=>x.held.size)||gasH||brkH||lftH||rgtH))resetAllTouch();__act.add(e.pointerId);},true);
+const __endAct=e=>{__act.delete(e.pointerId);if(__act.size===0&&e.pointerType!=='mouse')setTimeout(()=>{if(__act.size===0&&(joy||look||heldButtons.some(x=>x.held.size)))resetAllTouch();},0);};
+addEventListener('pointerup',__endAct,true);addEventListener('pointercancel',__endAct,true);
+addEventListener('touchend',e=>{if(e.touches.length===0)__act.clear();},true);addEventListener('touchcancel',e=>{if(e.touches.length===0)__act.clear();},true);
+
+
+/* v15: stale-touch recovery (after returning from another world, an orphaned finger must never block the controls) */
+const __ptrs=new Set();
+const __stuck=()=>!!(joy||look||heldButtons.some(x=>x.held.size)||gasH||brkH||lftH||rgtH);
+addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;if(__ptrs.size===0&&__stuck())resetAllTouch();__ptrs.add(e.pointerId);},true);
+const __up=e=>{if(e.pointerType==='mouse')return;__ptrs.delete(e.pointerId);if(__ptrs.size===0)setTimeout(()=>{if(__ptrs.size===0&&__stuck())resetAllTouch();},0);};
+addEventListener('pointerup',__up,true);addEventListener('pointercancel',__up,true);
+const __clr=e=>{if(!e.touches||e.touches.length===0)__ptrs.clear();};
+addEventListener('touchend',__clr,true);addEventListener('touchcancel',__clr,true);
+addEventListener('focus',()=>{__ptrs.clear();});document.addEventListener('visibilitychange',()=>{__ptrs.clear();});
+
 function syncDriveUI() { app.classList.toggle('driving', car.on); ['btnGas', 'btnBrake', 'btnLeft', 'btnRight', 'btnUnstick'].forEach(id => { $(id).hidden = !car.on; }); }
 $('bagClose').addEventListener('click', closeBag);
 $('btnFs').addEventListener('click', () => { try { const d = document.documentElement, r = (d.requestFullscreen || d.webkitRequestFullscreen).call(d); if (r && r.catch) r.catch(() => {}); } catch (e) {} });
@@ -669,7 +688,7 @@ function driveStep(dt){if(!vehicleSim)return;const f=Math.max(-1,Math.min(1,(key
 
 function unstickCar(){if(vehicleSim){vehicleSim.reset(carMesh);syncVehicleState();if(activeTruck)FK.persist();camNeedsSnap=true;return;}
  const x=VX+19.5,z=VZ+.5,y=colTop(x,z,H-1);Object.assign(car,{x,y,z,v:0,p:0,stuck:0});if(carMesh){carMesh.position.set(x,y,z);carMesh.rotation.set(0,car.h,0);}}
-function chaseCam(dt){const d=8.3+Math.abs(car.v)*.15,cx=car.x+Math.sin(car.h)*d,cz=car.z+Math.cos(car.h)*d,cy=Math.max(car.y+(activeTruck&&!activeTruck.entry.legacyCar?5.2:4.3),colTop(cx,cz,car.y+12)+1.25),wanted=wantedCamera.set(cx,cy,cz);if(camNeedsSnap){camera.position.copy(wanted);camNeedsSnap=false}else camera.position.lerp(wanted,1-Math.exp(-6*dt));camera.lookAt(car.x-Math.sin(car.h)*1.4,car.y+1.25,car.z-Math.cos(car.h)*1.4);}
+function chaseCam(dt){const d=8.3+Math.abs(car.v)*.15,cx=car.x+Math.sin(car.h)*d,cz=car.z+Math.cos(car.h)*d,cy=Math.max(car.y+(activeTruck&&activeTruck.entry.profile?activeTruck.entry.profile.cam:activeTruck&&!activeTruck.entry.legacyCar?5.2:4.3),colTop(cx,cz,car.y+12)+1.25),wanted=wantedCamera.set(cx,cy,cz);if(camNeedsSnap){camera.position.copy(wanted);camNeedsSnap=false}else camera.position.lerp(wanted,1-Math.exp(-6*dt));camera.lookAt(car.x-Math.sin(car.h)*1.4,car.y+1.25,car.z-Math.cos(car.h)*1.4);}
 
 function toggleDrive() {
   if (!carMesh || !playing) return;
