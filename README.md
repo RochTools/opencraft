@@ -27,3 +27,6 @@ Added Monster Racer (Vehicles category) - works in home world and race world. Mo
 
 ## v18
 Added StepTuDeen 786 Monster Racer with working lights: headlamp/tail-lamp glow, light beams, and headlights that really light the terrain at night (shader). "Lights" button (or L key) toggles; lights turn on automatically when you get in.
+
+## v19
+PWA: app icon, manifest.webmanifest, favicon, apple-touch-icon, minimal service worker (installable).
