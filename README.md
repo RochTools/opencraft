@@ -15,3 +15,15 @@ The checkered wall immediately before the finish has been removed. The finish ar
 The track streams from 192 small local section files; they are game assets, not extras, and must stay in the folder. Obsolete previous-version racing code and notes were removed.
 
 The supplied track originated as one 3D model rather than an editable voxel world. Its road and terrain have a derived block surface that can be dug, and original blocks and objects can be placed normally. Some decorative model details such as the built-in trees and signs are not individually editable; subsurface materials are approximated.
+
+## v15 fixes
+Returning from Race World now stops/frees the racing page and clears stuck touch state, so gas + steering work together again.
+
+## v16
+Beds are now exactly 2x3 blocks. Floor furniture snaps to the block grid (small items to half-blocks), so each item occupies only its own space.
+
+## v17
+Added Monster Racer (Vehicles category) - works in home world and race world. Model merged to 30 draw calls; wheels spin and steer.
+
+## v18
+Added StepTuDeen 786 Monster Racer with working lights: headlamp/tail-lamp glow, light beams, and headlights that really light the terrain at night (shader). "Lights" button (or L key) toggles; lights turn on automatically when you get in.
