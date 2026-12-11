@@ -213,11 +213,12 @@ function resize() { const w = app.clientWidth || innerWidth, h = app.clientHeigh
 addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250)); try { new ResizeObserver(resize).observe(app); } catch (e) {} resize();
 
 const ambU = { value: new THREE.Vector3(1, 1, 1) }; /* time-of-day tint: 1,1,1 in daylight, dark blue at night */
+const hlU = { uHN: { value: 0 }, uHP: { value: Array.from({length:8},()=>new THREE.Vector3()) }, uHD: { value: Array.from({length:8},()=>new THREE.Vector3()) }, uHS: { value: Array.from({length:8},()=>new THREE.Vector4()) }, uHC: { value: Array.from({length:8},()=>new THREE.Vector3()) } }; /* v18: vehicle head/tail lights that really light the terrain */
 const mat = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5 });
 mat.onBeforeCompile = sh => { /* every vertex also carries 'bl' = light from torches/lamps (0..1, 2 = glows by itself) */
-  sh.uniforms.uAmb = ambU;
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float bl;\nvarying float vBL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBL = bl;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uAmb;\nvarying float vBL;').replace('#include <color_fragment>', '#include <color_fragment>\n{ vec3 lf = vBL > 1.5 ? vec3(1.0) : (uAmb + vec3(1.0, 0.8, 0.52) * pow(clamp(vBL, 0.0, 1.0), 1.5) * (vec3(1.0) - uAmb)); diffuseColor.rgb *= lf; }');
+  sh.uniforms.uAmb = ambU; Object.assign(sh.uniforms, hlU);
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float bl;\nvarying float vBL;\nvarying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBL = bl;\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uAmb;\nvarying float vBL;\nvarying vec3 vWP;\nuniform int uHN;\nuniform vec3 uHP[8];\nuniform vec3 uHD[8];\nuniform vec4 uHS[8];\nuniform vec3 uHC[8];\nvec3 hlOne(int i){ vec3 dv = vWP - uHP[i]; float d2 = dot(dv, dv); float r = uHS[i].z; if (d2 >= r * r) return vec3(0.0); float dist = sqrt(d2); float c = dot(dv, uHD[i]) / max(dist, 0.001); float cone = smoothstep(uHS[i].y, uHS[i].x, c); if (cone <= 0.0) return vec3(0.0); float att = 1.0 - dist / r; return uHC[i] * uHS[i].w * cone * att * att; }').replace('#include <color_fragment>', '#include <color_fragment>\n{ vec3 lf = vBL > 1.5 ? vec3(1.0) : (uAmb + vec3(1.0, 0.8, 0.52) * pow(clamp(vBL, 0.0, 1.0), 1.5) * (vec3(1.0) - uAmb)); vec3 hl = vec3(0.0); if (uHN > 0) hl += hlOne(0); if (uHN > 1) hl += hlOne(1); diffuseColor.rgb *= lf + hl * (vec3(1.0) - uAmb); }');
 };
 mat.customProgramCacheKey = () => 'oc-voxel-light';
 const lodMat=new THREE.MeshBasicMaterial({vertexColors:true});lodMat.onBeforeCompile=mat.onBeforeCompile;lodMat.customProgramCacheKey=()=> 'oc-coarse-light';
@@ -464,7 +465,10 @@ const __clr=e=>{if(!e.touches||e.touches.length===0)__ptrs.clear();};
 addEventListener('touchend',__clr,true);addEventListener('touchcancel',__clr,true);
 addEventListener('focus',()=>{__ptrs.clear();});document.addEventListener('visibilitychange',()=>{__ptrs.clear();});
 
-function syncDriveUI() { app.classList.toggle('driving', car.on); ['btnGas', 'btnBrake', 'btnLeft', 'btnRight', 'btnUnstick'].forEach(id => { $(id).hidden = !car.on; }); }
+function syncDriveUI() { app.classList.toggle('driving', car.on); ['btnGas', 'btnBrake', 'btnLeft', 'btnRight', 'btnUnstick'].forEach(id => { $(id).hidden = !car.on; }); const lt = car.on && activeTruck && activeTruck.entry.lights; $('btnLights').hidden = !lt; if (lt) { if (lightsCar !== activeTruck) { FK.setLights(activeTruck, true); lightsCar = activeTruck; } } else lightsCar = null; }
+var lightsCar = null;
+$('btnLights').addEventListener('click', () => { if (car.on && activeTruck && activeTruck.entry.lights) FK.setLights(activeTruck, !activeTruck.lightsOn); });
+addEventListener('keydown', e => { if (e.code === 'KeyL' && car.on && activeTruck && activeTruck.entry.lights) FK.setLights(activeTruck, !activeTruck.lightsOn); });
 $('bagClose').addEventListener('click', closeBag);
 $('btnFs').addEventListener('click', () => { try { const d = document.documentElement, r = (d.requestFullscreen || d.webkitRequestFullscreen).call(d); if (r && r.catch) r.catch(() => {}); } catch (e) {} });
 $('btnFly').addEventListener('click', () => { if (car.on) return; P.fly = !P.fly; P.vy = 0; syncFly(); });
@@ -784,7 +788,7 @@ function updateSky(dt) {
   ambU.value.set(Math.min(1, ar), ag, ab);
   let r = mix(.02, .557, day), g = mix(.035, .788, day), b = mix(.1, 1, day); const k = tw * .6 * (.3 + .7 * day); r = mix(r, 1, k); g = mix(g, .55, k); b = mix(b, .3, k);
   if (uw) { r = .165 * ar; g = .37 * ag; b = .66 * ab; }
-  scene.background.setRGB(r, g, b); scene.fog.color.setRGB(r, g, b);
+  scene.background.setRGB(r, g, b); scene.fog.color.setRGB(r, g, b); FK.fillLights(hlU, camera.position, nightNow);
   const cp = camera.position, dx = Math.cos(a), dy = Math.sin(a);
   sunMesh.position.set(cp.x + dx * 150, cp.y + dy * 150, cp.z + .3 * 150); moonMesh.position.set(cp.x - dx * 150, cp.y - dy * 150, cp.z - .3 * 150);
   sunMesh.visible = dy > -.12 && !uw; moonMesh.visible = dy < .12 && !uw; stars.position.copy(cp); stars.material.opacity = uw ? 0 : Math.max(0, Math.min(1, (nightNow - .45) * 2.2));
