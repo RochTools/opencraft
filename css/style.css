@@ -1,3 +1,4 @@
+html,body{touch-action:none;overscroll-behavior:none}
 /* Layout: full-screen first-person canvas, floating touch controls, one centered menu card. */
 :root {
   color-scheme: dark;
@@ -153,3 +154,10 @@ body { --slot: var(--slotw, min(44px, calc((100vw - 16px) / 9 - 4px))); }
 
 /* v4 staged, real-work startup progress. No external images/fonts. */
 #startup{position:absolute;inset:0;z-index:1000;display:grid;place-items:center;background:#132027;color:#eef4e9;font-family:Arial,sans-serif}#startup[hidden]{display:none!important}.loadcard{width:min(420px,85%);padding:28px 16px}.loadmark{font-size:52px;color:#b5d697;animation:loadturn 3s linear infinite;width:max-content;margin-bottom:22px}.loadoverline{color:#a3b5b3;font:10px monospace;letter-spacing:2px}.loadcard h1{color:#edf3e9;font-size:29px;line-height:1.15;margin:17px 0 13px;letter-spacing:-1px}.loadcard p{color:#9eafb0;font-size:12px;min-height:30px;line-height:1.7;margin:0}.loadtrack{height:7px;background:#ffffff14;border-radius:8px;overflow:hidden;margin-top:25px}#loadFill{height:100%;width:0;background:#bddb9e;transition:width .12s linear}.loadfoot{display:flex;justify-content:space-between;margin-top:12px;color:#a7bba4;font:8px monospace;letter-spacing:1px}#loadPercent{font-size:12px}.loadcard .loadurdu{margin-top:28px;color:#8fa5a2;font-size:13px}.failed .loadmark{animation:none;color:#edaa8b}@keyframes loadturn{to{transform:rotate(360deg)}}@media(max-height:480px){.loadcard{padding:15px;width:min(440px,85%)}.loadmark{font-size:32px;margin-bottom:10px}.loadcard h1{font-size:23px;margin:12px 0}.loadcard .loadurdu{margin-top:12px}.loadtrack{margin-top:12px}}
+
+/* v15 */
+html,body{touch-action:none;overscroll-behavior:none}
+
+/* v18 */
+#btnLights { top: 124px; bottom: auto; right: calc(12px + env(safe-area-inset-right, 0px)); width: 66px; height: 46px; font-size: 13px; line-height: 1.1; background: rgba(60, 120, 190, .55); }
+.desk #btnLights { right: 16px; top: 124px; }

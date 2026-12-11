@@ -56,13 +56,13 @@ button:focus-visible,.slot:focus-visible,.cat:focus-visible{outline:3px solid #3
 #blockname{color:#fff;font-size:12px;font-weight:600;bottom:calc(var(--slot) + 34px);text-shadow:0 1px 5px #265478b3;letter-spacing:.2px}
 #fps{color:#fff;text-shadow:0 1px 3px #245579a6;opacity:.85;font-size:10px;top:12px}
 #cross{opacity:.9}
-.gbtn,#btnDrive,#btnGas,#btnBrake,#btnUnstick{background:#ffffff24;border:1px solid #ffffffb8;color:#fff;box-shadow:0 3px 12px #22485f12,inset 0 1px 0 #ffffff30;text-shadow:0 1px 4px #21466b80;font-weight:600}
+.gbtn,#btnDrive,#btnGas,#btnBrake,#btnUnstick,#btnLights{background:#ffffff24;border:1px solid #ffffffb8;color:#fff;box-shadow:0 3px 12px #22485f12,inset 0 1px 0 #ffffff30;text-shadow:0 1px 4px #21466b80;font-weight:600}
 .gbtn{border-radius:15px}
-.gbtn:active,.gbtn.on,#btnDrive:active,#btnGas:active,#btnBrake:active,#btnUnstick:active{background:#ffffff70;border-color:#fff;box-shadow:inset 0 1px 5px #ffffff60}
+.gbtn:active,.gbtn.on,#btnDrive:active,#btnGas:active,#btnBrake:active,#btnUnstick:active,#btnLights:active{background:#ffffff70;border-color:#fff;box-shadow:inset 0 1px 5px #ffffff60}
 #btnJump{background:#ffffff20;border-width:1px}
 #btnMenu{border-radius:13px;font-size:23px}
 #btnGas,#btnBrake,#btnLeft,#btnRight{background:#ffffff20;border-color:#ffffffc2}
-#btnGas{font-size:16px}#btnBrake{font-size:14px}#btnUnstick{font-size:11px}
+#btnGas{font-size:16px}#btnBrake{font-size:14px}#btnUnstick{font-size:11px}#btnLights{font-size:11px}
 #joyBase{border:1px solid #ffffffa6;background:#ffffff16;box-shadow:inset 0 0 0 12px #ffffff08}
 #joyKnob{background:#ffffff65;border:1px solid #ffffffc7;box-sizing:border-box;box-shadow:0 3px 10px #3c69831c}
 #vehicleTelemetry{background:#ffffff29;border:1px solid #ffffffa8;border-radius:14px;box-shadow:0 4px 15px #28536f15;padding:10px 20px;color:#fff;text-shadow:0 1px 3px #21466b66}
